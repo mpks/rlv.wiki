@@ -4,11 +4,12 @@
 <h1>Geometry of a diffraction experiment</h1>
 
 
-This page explains the geometry of a general diffraction experiment, and how that geometry is implemented in Reciprocal Lattice Viewer (RLV). The goal is to explain how RLV goes from detector pixels to placing each spot in the reciprocal space. Since RLV is built to work with DIALS (and DIALS is built using dxtbx), much of the geometry model is inherited from these two packages.  The text below covers how DIALS models the reciprocal lattice (the $\mathbf{S}$, $\mathbf{R}(\varphi)$, $\mathbf{F}$, $\mathbf{U}$, $\mathbf{B}$ matrices), and RLV connects to that model.
+This page explains the geometry of a general diffraction experiment, and how that geometry is implemented in Reciprocal Lattice Viewer (RLV). The goal is to explain how RLV goes from detector pixels to placing each spot in the reciprocal space. Since RLV is built to work with DIALS (and DIALS is built using dxtbx), much of the geometry model is inherited from these two packages.  The text below covers how DIALS models the reciprocal lattice (the $\mathbf{S}$, $\mathbf{R}(\varphi)$, $\mathbf{F}$, $\mathbf{U}$, $\mathbf{B}$ matrices), and how RLV connects to that model.
 
 ## Contents
- - [DIALS model: From Miller indices to spot positions](#1-DIALS-model-Going-from-Miller-indices-to-reciprocal-lattice-points)
- - [How RLV computes spot positions](#2-How-Reciprocal-Lattice-Viewer-computes-spot-positions)
+ - [1. DIALS model: From Miller indices to spot positions](#1-dials-model-going-from-miller-indices-to-reciprocal-lattice-points)
+ - [2. How RLV computes spot positions](#2-how-reciprocal-lattice-viewer-computes-spot-positions)
+ - [2.1 Reconstructing the reciprocal lattice from its Ewald sphere sections](#21-reconstructing-the-reciprocal-lattice-from-its-ewald-sphere-sections)
 
 
 ## 1. DIALS model: Going from Miller indices to reciprocal lattice points
@@ -16,7 +17,7 @@ This page explains the geometry of a general diffraction experiment, and how tha
 $\varphi$ with one chain of five matrices:
 
   
-  $`\mathbf{r}_{\text{lab}}(\varphi) = \mathbf{S}\cdot \mathbf{R}(\varphi)\cdot \mathbf{F} \cdot \mathbf{U} \cdot \mathbf{B} \cdot \mathbf{h}`$
+  $`\mathbf{r}_{\text{lab}}(\varphi) = \mathbf{S} \mathbf{R}(\varphi) \mathbf{F} \mathbf{U} \mathbf{B} \mathbf{h}`$
   
 
 - $$\mathbf{B}$$ and $$\mathbf{U}$$ describe the <strong>crystal</strong>: $$\mathbf{B}$$ is about the unit cell, while $$\mathbf{U}$$ is about its orientation. $\mathbf{B}$ is called the reciprocal-space orthogonalization matrix. 
@@ -33,9 +34,9 @@ $\mathbf{U}$ then rotates these coordinates into the crystal's initial orientati
                 -\frac{ac(\cos \alpha - \cos\beta \cos\gamma)}{V\sin\gamma} & \frac{ab\sin\gamma}{V}
                 \end{pmatrix}`$.
 
-  Where $`V = abc\sqrt{1 - \cos^2\alpha - \cos^2{\beta} - \cos^{2}\gamma - 2\cos\alpha \cos\beta \cos\gamma}`$ 
+  Where $`V = abc\sqrt{1 - \cos^2\alpha - \cos^2{\beta} - \cos^{2}\gamma + 2\cos\alpha \cos\beta \cos\gamma}`$ 
 
-- $\mathbf{F}$, $\mathbf{R}(\varphi)$ and $\mathbf{S}$ describe the goniometer: how the crystal is carried and rotated. $\mathbf{R}(\varphi)$ is the scan rotation, a rotation by $\varphi$ about the reference rotation axis $\hat{\mathbf{e}}$ (DIALS calls $\hat{\mathbf{e}}$ the rotation axis datum). Here, we use the hat symbol ($\hat{}$) to mark a unit vector ($|\hat{\mathbf{e}}|=1$). $\mathbf{F}$ is called the fixed rotation: it combines all rotations applied to the crystal before the scan rotation, i.e. those of goniometer axes mounted on the scan axis. $\mathbf{S}$ is called the setting rotation: it combines all rotations applied after the scan rotation, i.e. those of goniometer axes that carry the scan axis itself. Together they give the goniometer rotation $\mathbf{S}\mathbf{R}(\varphi)\mathbf{F}$ which acts on a vector from right to left: first $\mathbf{F}$, then $\mathbf{R}(\varphi)$, then $\mathbf{S}$. For a single-axis goniometer, usually $\mathbf{S} = \mathbf{F} = \mathbf{I}$, and the goniometer rotation reduces to the scan rotation $\mathbf{R}(\varphi)$. The animation below show a 3D model of a multi-axis goniometer, and how three independent rotations stack to produce the final position of the crystal.
+- $\mathbf{F}$, $\mathbf{R}(\varphi)$ and $\mathbf{S}$ describe the goniometer: how the crystal is carried and rotated. $\mathbf{R}(\varphi)$ is the scan rotation, a rotation by $\varphi$ about the reference rotation axis $\hat{\mathbf{e}}$ (DIALS calls $\hat{\mathbf{e}}$ the rotation axis datum). Here, we use the hat symbol ($\hat{}$) to mark a unit vector ($|\hat{\mathbf{e}}|=1$). $\mathbf{F}$ is called the fixed rotation: it combines all rotations applied to the crystal before the scan rotation, i.e. those of goniometer axes mounted on the scan axis. $\mathbf{S}$ is called the setting rotation: it combines all rotations applied after the scan rotation, i.e. those of goniometer axes that carry the scan axis itself. Together they give the goniometer rotation $\mathbf{S}\mathbf{R}(\varphi)\mathbf{F}$ which acts on a vector from right to left: first $\mathbf{F}$, then $\mathbf{R}(\varphi)$, then $\mathbf{S}$. For a single-axis goniometer, usually $\mathbf{S} = \mathbf{F} = \mathbf{I}$, and the goniometer rotation reduces to the scan rotation $\mathbf{R}(\varphi)$. The animation below shows a 3D model of a multi-axis goniometer, and how three independent rotations stack to produce the final position of the crystal.
 
 
 <p align="center">
@@ -69,7 +70,7 @@ $$
 \mathbf{v} = \mathbf{o} + x_{\rm mm}\hat{\mathbf{f}} + y_{\rm mm}\hat{\mathbf{s}}
 $$
 
-Here, $`p_{\rm x}`$ and $`p_{\rm y}`$ are the pixel sizes (in millimetres), and $`\hat{\mathbf{f}}`$ and $`\hat{\mathbf{s}}`$ are unit vectors along the panel's fast and slow axes. The 3D vector $`\mathbf{o}`$ is the position of the panel origin (the corner of pixel (0,0), which appears as the top-left corner of the image in the DIALS image viewer) in the laboratory frame, also in millimetres. Note that $`(x_{\rm px}, y_{\rm px})`$ are fractional spot centroids: pixel coordinates are continuous floating-point numbers, with integer values falling on pixel corners. The centre of the first pixel is at (0.5, 0.5), and a centroid can lie anywhere within a pixel.
+Here, $`p_{\rm x}`$ and $`p_{\rm y}`$ are the pixel sizes (in millimetres), and $`\hat{\mathbf{f}}`$ and $`\hat{\mathbf{s}}`$ are unit vectors along the panel's fast and slow axes (the slow axis $`\hat{\mathbf{s}}`$ is unrelated to the beam vectors $`\mathbf{s}_{0}`$ and $`\mathbf{s}_{1}`$). The 3D vector $`\mathbf{o}`$ is the position of the panel origin (the corner of pixel (0,0), which appears as the top-left corner of the image in the DIALS image viewer) in the laboratory frame, also in millimetres. Note that $`(x_{\rm px}, y_{\rm px})`$ are fractional spot centroids: pixel coordinates are continuous floating-point numbers, with integer values falling on pixel corners. The centre of the first pixel is at (0.5, 0.5), and a centroid can lie anywhere within a pixel.
 
 The scattering vector $`\mathbf{r} = \mathbf{s}_1 - \mathbf{s}_0`$ then equals the reciprocal lattice vector of the lattice point that lies on the Ewald sphere at the moment the spot is recorded.
 
@@ -117,7 +118,7 @@ where $\varphi$ is the angle at which that particular spot was recorded. For a s
 The crystal-frame view goes one step further and also removes the crystal orientation $\mathbf{U}$:
 
 $$
-\mathbf{r}_{\rm c} = \mathbf{U}^{-1} \mathbf{r}_0 \approx B\mathbf{h}
+\mathbf{r}_{\rm c} = \mathbf{U}^{-1} \mathbf{r}_0 = \mathbf{U}^{\rm T} \mathbf{r}_0
 $$
 
 
